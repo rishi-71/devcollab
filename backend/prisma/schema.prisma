@@ -1,0 +1,117 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+// 1 Prisma Client Configuration
+generator client {
+  provider = "prisma-client-js"
+}
+
+//2 Database Connection
+datasource db {
+  provider = "postgresql"
+}
+
+// Core entities
+
+model User {
+  id    String @id @default(uuid())
+  name  String
+  email String @unique
+
+  //Relationships: A user can own workspaces, be a member of workspaces, have tasks, and send messages
+  ownedWorkspaces Workspace[]       @relation("WorkspaceOwner")
+  memberships     WorkspaceMember[]
+  tasks           Task[]
+  messages        Message[]
+
+  createdAt DateTime @default(now())
+}
+
+model Workspace {
+  id   String @id @default(uuid())
+  name String
+
+  //Foreign Key: Points to the User who created this workspace
+  ownerId String
+  owner   User   @relation("WorkspaceOwner", fields: [ownerId], references: [id])
+
+  //Relationships: 1:N with Projects, Messages, and M:N via WorkspaceMember
+  members  WorkspaceMember[]
+  projects Project[]
+  messages Message[]
+
+  createdAt DateTime @default(now())
+}
+
+model WorkspaceMember {
+  id   String @id @default(uuid())
+  role Role   @default(MEMBER) //using an enum to manage permissions
+
+  //Foreign Keys
+  userId      String
+  workspaceId String
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  //A user can only have one membership record per workspace
+  @@unique([userId, workspaceId])
+}
+
+//Enums limit values to a specific set of strings
+enum Role {
+  ADMIN
+  MEMBER
+}
+
+model Project {
+  id   String @id @default(uuid())
+  name String
+
+  //Foreign Key: Which workspace does this project belong to
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  //Relationships
+  tasks Task[]
+
+  createdAt DateTime @default(now())
+}
+
+model Task {
+  id     String     @id @default(uuid())
+  title  String
+  status TaskStatus @default(TODO)
+
+  //Foreign Key: Which project does this task belong to
+  projectId String
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  //Foreign Key: Who is assigned? the ? makes it optional, as a task might be unassigned
+  assigneeId String?
+  assignee   User?   @relation(fields: [assigneeId], references: [id])
+
+  createdAt DateTime @default(now())
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+model Message {3
+  id      String @id @default(uuid())
+  content String
+
+  //Foreign Keys: Who sent it, and in which workspace
+  userId      String
+  workspaceId String
+
+  user      User      @relation(fields: [userId], references: [id])
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+}
